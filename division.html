@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Division Practice</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+    :root {
+        --primary-color: #007bff;
+        --danger-color: #dc3545;
+        --success-color: #28a745;
+        --light-gray: #ccc;
+        --dark-text: #333;
+    }
+    body{
+        font-family: 'Poppins', sans-serif;
+        background-image: linear-gradient(to top, #e0eafc, #cfdef3);
+        margin:0; padding:20px; display:flex; justify-content:center; align-items:center; min-height:100vh;
+        box-sizing: border-box;
+    }
+    .container{
+        width: 90%; max-width:750px; background:#fff;
+        padding: clamp(20px, 5vw, 30px); 
+        border-radius:16px; 
+        box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        text-align:center;
+    }
+    h1{
+        color: var(--dark-text); 
+        margin-top: 0;
+        margin-bottom:25px; 
+        font-weight: 600;
+        font-size: clamp(1.8rem, 5vw, 2.2rem);
+    }
+    h3, h4 {
+        font-weight: 600;
+        color: #444;
+    }
+    button{
+        padding:12px 24px; margin:8px; border:none; border-radius:8px;
+        font-size:1rem; font-family: 'Poppins', sans-serif; cursor:pointer; 
+        background: var(--primary-color); color:#fff;
+        transition: all 0.2s ease-in-out;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    button:hover{
+        opacity:0.9;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    #game button {
+        background-color: var(--danger-color);
+    }
+    input[type=number]{
+        font-size: clamp(1.6rem, 5vw, 1.8rem);
+        text-align:center; 
+        width: 70%;
+        max-width: 180px;
+        padding:10px;
+        border: none;
+        border-bottom: 2px solid var(--light-gray);
+        outline: none;
+        transition: border-color 0.2s;
+        font-family: 'Poppins', sans-serif;
+    }
+    input[type=number]:focus {
+        border-bottom-color: var(--primary-color);
+    }
+    .question{
+        font-size: clamp(1.8rem, 7vw, 2.4rem);
+        margin:25px 0; font-weight:600; color: var(--dark-text);
+        word-wrap: break-word;
+    }
+    .correct{color: var(--success-color); font-weight: 600;}
+    .wrong{color: var(--danger-color); font-weight: 600;}
+    #timer{
+        font-weight:600; 
+        font-size: 1.2rem; 
+        color:#e63946;
+        font-variant-numeric: tabular-nums;
+    }
+    #settings div{margin:15px 0;}
+    #liveInput{font-weight:600; color:#555;}
+    #answers div {
+        padding: 5px;
+        border-bottom: 1px solid #eee;
+    }
+    #answers div:last-child {
+        border-bottom: none;
+    }
+    .shake {
+        animation: shake 0.5s;
+    }
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-8px); }
+        75% { transform: translateX(8px); }
+    }
+    
+    @media(max-width: 600px){
+        body { padding: 10px; }
+        button{ padding:10px 20px; font-size:0.9rem; }
+        input[type=number] { width: 80%; }
+    }
+    </style>
+</head>
+
+<body>
+<div class="container">
+<h1>➗ Division Practice</h1>
+
+<div id="settings">
+    <div>
+        Questions:
+        <select id="qCount" style="font-size: 1rem; padding: 5px;">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+        </select>
+    </div>
+    <div>
+        <button onclick="startGame()">Start Practice</button>
+    </div>
+</div>
+
+<div id="game" style="display:none;">
+<p id="timer">Time: 0:00.00</p>
+<div class="question" id="question"></div>
+<input type="number" id="answer">
+<p>Current Input: <span id="liveInput"></span></p>
+<br>
+<button onclick="stopGame()">Stop</button>
+</div>
+
+<div id="result" style="display:none;">
+<h3>Results</h3>
+<p id="score"></p>
+<p id="totalTime"></p>
+<p id="avgTime"></p>
+<div id="answers"></div>
+<div>
+<button onclick="restartGame()">Restart</button>
+<button onclick="goHome()">Home</button>
+</div>
+<h4>Top 5 Scores (Total Time & Avg Time)</h4>
+<canvas id="timeChart" height="200"></canvas>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let settings={}, questions=[], current=0, correct=0, answers=[], wrongCounts={}, timerInt, startTime, endTime, timeChart=null;
+let answerInput = document.getElementById('answer');
+let liveInput = document.getElementById('liveInput');
+
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+
+function generateQuestions(){
+    questions=[]; wrongCounts={};
+    const excludedDivisors = [10, 11, 20];
+
+    for(let i=0; i<settings.qCount; i++){
+        // Step 1: Pick a valid divisor (b)
+        let b;
+        do {
+            b = randInt(6, 29);
+        } while (excludedDivisors.includes(b));
+
+        // Step 2: Determine the range for the answer (quotient) to ensure the dividend is 4 digits
+        const minQuotient = Math.ceil(1000 / b);
+        const maxQuotient = Math.floor(9999 / b);
+        let answer = randInt(minQuotient, maxQuotient);
+
+        // Step 3: Calculate the dividend (a) by working backwards
+        let a = b * answer;
+
+        questions.push({a, b, sum: answer}); // 'sum' property now holds the quotient
+        wrongCounts[i]=0;
+    }
+}
+
+function startGame(){
+    settings={ qCount:+qCount.value };
+    generateQuestions();
+    current=0; correct=0; answers=[];
+    settingsDiv(false); gameDiv(true); resultDiv(false);
+    startTime=Date.now();
+    startStopwatch();
+    showQuestion();
+}
+
+function settingsDiv(show){document.getElementById('settings').style.display=show?'block':'none';}
+function gameDiv(show){document.getElementById('game').style.display=show?'block':'none';}
+function resultDiv(show){document.getElementById('result').style.display=show?'block':'none';}
+
+function startStopwatch(){
+    updateTimer();
+    timerInt=setInterval(updateTimer,10);
+}
+
+function updateTimer(){
+    let elapsed=Date.now()-startTime;
+    let ms=Math.floor((elapsed%1000)/10);
+    let totalSec=Math.floor(elapsed/1000);
+    let sec=totalSec%60;
+    let min=Math.floor(totalSec/60);
+    document.getElementById('timer').innerText=`Time: ${min}:${sec.toString().padStart(2,'0')}.${ms.toString().padStart(2,'0')}`;
+}
+
+function showQuestion(){
+    if(current>=questions.length) return stopGame(true);
+    let q=questions[current];
+    document.getElementById('question').innerText=`${q.a} ÷ ${q.b} = ?`;
+    answerInput.value="";
+    liveInput.innerText="";
+    answerInput.focus();
+}
+
+answerInput.addEventListener('input', function(){
+    let val = answerInput.value;
+    liveInput.innerText = val;
+    if(val==="") return;
+    let q = questions[current];
+    let right = q.sum;
+    if(val.replace('.','').length >= right.toString().length){
+        checkAnswer();
+    }
+});
+
+function checkAnswer(){
+    let val = answerInput.value;
+    if(val==="") return;
+    let numVal = parseFloat(val);
+    if(isNaN(numVal)) return;
+    let q = questions[current];
+    let right = q.sum;
+    if(numVal !== right){
+        wrongCounts[current] = (wrongCounts[current] || 0) + 1;
+        answerInput.classList.add('shake');
+        setTimeout(() => {
+            answerInput.value="";
+            liveInput.innerText="";
+            answerInput.classList.remove('shake');
+        }, 500);
+        return;
+    }
+    correct++;
+    answers.push({q:`${q.a} ÷ ${q.b}`, u:numVal, ok:true, wrongCount:wrongCounts[current]||0});
+    current++;
+    showQuestion();
+}
+
+function stopGame(auto=false){
+    clearInterval(timerInt);
+    endTime=Date.now();
+    gameDiv(false); resultDiv(true);
+    let totalTime=((endTime-startTime)/1000).toFixed(2);
+    let avgTime=(current>0?(totalTime/current).toFixed(2):0);
+    document.getElementById('totalTime').innerText=`Total Time: ${totalTime}s`;
+    document.getElementById('avgTime').innerText=`Average per Q: ${avgTime}s`;
+    for(let i=current;i<questions.length;i++){
+        let q=questions[i];
+        answers.push({q:`${q.a} ÷ ${q.b}`, u:"-",ok:false, wrongCount:wrongCounts[i]});
+    }
+    document.getElementById('score').innerText=`Score: ${correct}/${questions.length}`;
+    document.getElementById('answers').innerHTML=answers.map(a=>`<div class="${a.ok?'correct':'wrong'}">${a.q} = ${a.u} (Wrong tries: ${a.wrongCount})</div>`).join('');
+    saveScore(totalTime, avgTime);
+    showTop();
+}
+
+function saveScore(total, avg){
+    let arr = JSON.parse(localStorage.getItem('divisionScores')||'[]');
+    arr.push({total:parseFloat(total), avg:parseFloat(avg)});
+    arr.sort((a,b)=>a.total-b.total);
+    arr = arr.slice(0,5);
+    localStorage.setItem('divisionScores', JSON.stringify(arr));
+}
+
+function showTop(){
+    let arr = JSON.parse(localStorage.getItem('divisionScores')||'[]');
+    const ctx = document.getElementById('timeChart').getContext('2d');
+    if(timeChart) timeChart.destroy();
+    timeChart = new Chart(ctx,{
+        type:'line',
+        data:{
+            labels: arr.map((_,i)=>`Try ${i+1}`),
+            datasets:[
+                {label:'Total Time (s)', data: arr.map(a=>a.total), borderColor: 'var(--primary-color)', fill:false, tension:0.1, spanGaps:true},
+                {label:'Avg Time per Q (s)', data: arr.map(a=>a.avg), borderColor: 'var(--danger-color)', fill:false, tension:0.1, spanGaps:true}
+            ]
+        },
+        options:{scales:{y:{beginAtZero:true}}}
+    });
+}
+
+function restartGame(){ resultDiv(false); settingsDiv(true);}
+function goHome(){ resultDiv(false); settingsDiv(true);}
+</script>
+</body>
+</html>
